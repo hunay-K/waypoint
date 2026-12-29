@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "startCR": 3000, "levelStepXP": 100, "hangarCR": 6000, "slots": 3, "resalePercent": 70,
+  "qualityCR": 300, "ownedCR": 500,
+  "aircraft": [
+    {"id":"hani12","name":"하늬 12","price":8000,"legacy":0},
+    {"id":"maru40","name":"마루 40","price":14000,"legacy":1},
+    {"id":"lumenS","name":"루멘 S","price":21000,"legacy":2},
+    {"id":"vectorF","name":"벡터 F","price":30000,"legacy":3},
+    {"id":"atlasB","name":"아틀라스 B","price":36000,"legacy":4},
+    {"id":"griffinC","name":"그리핀 C","price":42000,"legacy":5}
+  ],
+  "jobs": [
+    {"id":"pax","name":"여객 운송","spec":"hani12","world":"earth","minXP":0,"minRep":0,"fee":2700,"xp":55,"rep":5},
+    {"id":"freight","name":"화물 운송","spec":"maru40","world":"earth","minXP":0,"minRep":0,"fee":3300,"xp":60,"rep":5},
+    {"id":"survey","name":"고고도 정찰","spec":"lumenS","world":"aurora","minXP":100,"minRep":10,"fee":4200,"xp":70,"rep":6},
+    {"id":"control","name":"제공권 장악","spec":"vectorF","world":"aurora","minXP":200,"minRep":15,"fee":5100,"xp":80,"rep":7},
+    {"id":"light","name":"모의 폭격","spec":"atlasB","world":"aurora","minXP":300,"minRep":25,"fee":6000,"xp":90,"rep":8},
+    {"id":"assist","name":"근접항공지원","spec":"griffinC","world":"aurora","minXP":400,"minRep":30,"fee":6900,"xp":100,"rep":9}
+  ],
+  "regionsInLegacyOrder":["asia-east","europe","america-north","america-south","oceania","africa","relief-ua","relief-sd","relief-gaza"]
+}

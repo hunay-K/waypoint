@@ -1,0 +1,10 @@
+[
+ {"id":"Q01","path":"four-pax-and-shop","credits":1000,"xp":220,"rep":20,"aircraft":"hani12"},
+ {"id":"Q02","path":"duplicate-request","attempts":2,"expectedReceipts":1,"deltaCR":3000},
+ {"id":"Q03","path":"assignment","rentalCR":3000,"ownedCR":3500},
+ {"id":"Q04","path":"regional-filter","allowedEarth":["pax","freight"],"allowedAurora":["survey","control","light","assist"]},
+ {"id":"Q05","path":"tile-outage","tickDeltaWhileBlocked":0,"failureCount":0},
+ {"id":"Q06","path":"replay","fps":[30,60,120],"durationSec":60,"positionToleranceM":1,"logicHz":60},
+ {"id":"Q07","path":"free-return","deltaCR":0,"deltaXP":0,"deltaRep":0,"moveAirframe":false},
+ {"id":"Q08","path":"freight-cancel-leg2","deltaCR":3600,"deltaXP":60,"deltaRep":5}
+]
