@@ -53,7 +53,7 @@
 `npm run build`가 만든 `dist/` 폴더를 정적 웹 서버에 그대로 올린다. 서버 프로그램이나 접속 키는 필요 없다.
 
 - 크기는 299 MB, 파일 25,548개다. 지형과 영상 189 MB, 모델 94 MB이고 나머지가 코드와 3D 엔진이다. 플레이어는 비행하는 구역만 받는다.
-- GitHub Pages: `npm run build:pages`가 루트의 `pages/`에 `/waypoint/` 경로용으로 빌드한다. `pages/`는 원본과 분리된 별도의 git 저장소이고 이 저장소만 공개한다. 다시 빌드해도 그 안의 기록은 남는다. 저장소 이름을 바꾸면 package.json의 `--base`도 바꾼다. 2026-12-29에 같은 조건(하위 경로, 대소문자 구분)의 서버에서 Edge로 Q01~Q08 22개를 통과했고 못 찾은 파일은 없었다. 
+- GitHub Pages: `npm run build:pages`가 루트의 `pages/`에 `/waypoint/` 경로용으로 빌드한다. `pages/`는 별도로 내려받은 같은 공개 저장소(hunay-K/waypoint)의 `main` 브랜치이고, 소스는 그 저장소의 `source` 브랜치에 있다. 사이트는 `main`에서 나오므로 소스를 `main`에 넣지 않는다. 다시 빌드해도 그 안의 기록은 남는다. 저장소 이름을 바꾸면 package.json의 `--base`도 바꾼다. 2026-12-29에 같은 조건(하위 경로, 대소문자 구분)의 서버에서 Edge로 Q01~Q08 22개를 통과했고 못 찾은 파일은 없었다. 
 - 공개 주소는 https://hunay-k.github.io/waypoint/ 다(저장소 hunay-K/waypoint의 main 브랜치, 커밋 f51419cf, 빌드 1.1.0 (197a89ca)). 2026-12-29에 이 주소에서 Edge로 Q01~Q08 22개를 통과했다. Q07 2개는 처음에 실패했는데, 시험이 127.0.0.1이 아닌 요청을 모두 외부 요청으로 센 탓이라 게임의 주소를 허용해 다시 실행했다. 받은 파일 706개(지형과 영상은 약 300개만 골라 봄)의 내용이 빌드와 같다.
 - 새 버전은 `npm run build:pages` 뒤 `pages/`에서 `git add -A`, `git commit`, `git push`로 올린다. GitHub Pages의 캐시가 10분이라 플레이어에게는 조금 늦게 보인다.
 - 주소는 HTTPS여야 한다. 일반 http 주소(localhost 제외)에서는 브라우저가 식별자 생성 기능을 막아 조종사를 만들 수 없다.
