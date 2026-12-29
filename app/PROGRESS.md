@@ -9,7 +9,7 @@
 |M2 한 기체 검증|완료|하늬 12의 6자유도 물리, 3D 조종석과 외부 시점, 평면 계기, Worker, Q06을 합성 비행장에서 확인|
 |M3 실지형 운항|완료|김포와 제주를 실제 지형 자료로 양방향 완주. 지상 서비스, 가상 관제, 날씨, Q05와 정산을 확인|
 |M4 세계 확장|완료|민간 6개 노선과 구호 3곳을 실지형으로 양방향 완주, 여섯 기종의 물리와 조종석, 오로라 훈련 4종, 전 지구 자유비행, Q04와 Q07|
-|M5 출시 검수|완료(뒤에 조종 감각을 고쳐 1.0.1)|품질, 키, 소리, 접근성 설정과 장애 복구를 넣고 1.0.0으로 빌드. Q01~Q08을 브라우저 네 가지와 두 조종사로 재실행, 성능 기준 통과. 외부 배포는 하지 않음|
+|M5 출시 검수|완료(뒤에 조종 감각을 고쳐 1.0.1)|품질, 키, 소리, 접근성 설정과 장애 복구를 넣고 1.0.0으로 빌드. Q01~Q08을 브라우저 네 가지와 두 조종사로 재실행, 성능 기준 통과. 2026-12-29에 GitHub Pages로 공개|
 |기체 모델 개선|완료, 1.1.0으로 빌드|여섯 기종의 외관과 조종석, 격납고 사진을 새로 만듦. 단위 시험, 네 브라우저, 네 구간의 성능을 다시 확인|
 
 비행 방식은 지금 네 가지다.
@@ -31,6 +31,7 @@
     npm run dev          # http://127.0.0.1:4173
     npm test             # 단위 시험
     npm run build        # 타입 검사와 배포 빌드(dist/)
+    npm run build:pages  # GitHub Pages용 빌드(../pages/). 주소가 /waypoint/로 끝날 때만 동작한다
     npm run preview      # 배포 빌드 실행, 주소는 dev와 같음
     npm run test:e2e     # 설치된 Microsoft Edge로 브라우저 시험, 포트 4199
     npm run test:browsers   # Chrome, Firefox, WebKit에서 Q01~Q08. 먼저 npx playwright install firefox webkit
@@ -51,7 +52,10 @@
 
 `npm run build`가 만든 `dist/` 폴더를 정적 웹 서버에 그대로 올린다. 서버 프로그램이나 접속 키는 필요 없다.
 
-- 크기는 299 MB, 파일 25,547개다. 지형과 영상 189 MB, 모델 94 MB이고 나머지가 코드와 3D 엔진이다. 플레이어는 비행하는 구역만 받는다.
+- 크기는 299 MB, 파일 25,548개다. 지형과 영상 189 MB, 모델 94 MB이고 나머지가 코드와 3D 엔진이다. 플레이어는 비행하는 구역만 받는다.
+- GitHub Pages: `npm run build:pages`가 루트의 `pages/`에 `/waypoint/` 경로용으로 빌드한다. `pages/`는 원본과 분리된 별도의 git 저장소이고 이 저장소만 공개한다. 다시 빌드해도 그 안의 기록은 남는다. 저장소 이름을 바꾸면 package.json의 `--base`도 바꾼다. 2026-12-29에 같은 조건(하위 경로, 대소문자 구분)의 서버에서 Edge로 Q01~Q08 22개를 통과했고 못 찾은 파일은 없었다. 
+- 공개 주소는 https://hunay-k.github.io/waypoint/ 다(저장소 hunay-K/waypoint의 main 브랜치, 커밋 f51419cf, 빌드 1.1.0 (197a89ca)). 2026-12-29에 이 주소에서 Edge로 Q01~Q08 22개를 통과했다. Q07 2개는 처음에 실패했는데, 시험이 127.0.0.1이 아닌 요청을 모두 외부 요청으로 센 탓이라 게임의 주소를 허용해 다시 실행했다. 받은 파일 706개(지형과 영상은 약 300개만 골라 봄)의 내용이 빌드와 같다.
+- 새 버전은 `npm run build:pages` 뒤 `pages/`에서 `git add -A`, `git commit`, `git push`로 올린다. GitHub Pages의 캐시가 10분이라 플레이어에게는 조금 늦게 보인다.
 - 주소는 HTTPS여야 한다. 일반 http 주소(localhost 제외)에서는 브라우저가 식별자 생성 기능을 막아 조종사를 만들 수 없다.
 - 도메인의 하위 경로에 올리려면 `npx vite build --base=/경로/`로 빌드한다. Git Bash에서는 앞에 `MSYS_NO_PATHCONV=1`을 붙여야 경로가 바뀌지 않는다.
 - `assets/`는 파일 이름에 내용의 해시가 있으므로 오래 캐시해도 된다. `index.html`은 캐시하지 않게 한다. `world/`, `models/`와 `hangar/`는 이름이 바뀌지 않으므로 하루 정도로 두고, js, css, json, glb, bin은 서버에서 압축한다.
@@ -771,9 +775,6 @@ M4부터 이때까지 지형, 공항, 모델 자료는 바꾸지 않았다.
 
 계획한 M0~M5와 기체 모델 개선을 마쳤다.
 
-실제 공개에는 두 가지가 필요하다.
-
-1. 배포할 곳과 주소를 정하고 `dist/`를 올린다. 위의 ‘배포’ 항목을 따른다.
-2. 공개하기 전에 다른 그래픽 카드와 실제 Safari에서 한 번씩 비행해 보고, 스피커로 소리를 확인한다.
+GitHub Pages로 공개했다. 다른 그래픽 카드와 실제 Safari에서의 비행, 스피커로 듣는 소리는 아직 확인하지 않았다.
 
 M5에서 바꾼 경로는 src/input, src/settings.ts, src/render, src/sim(clock, worker, link), src/ui, src/cockpit(문구), src/world/aurora.ts(문구), src/main.tsx, vite.config.ts, playwright.config.ts, package.json, bench, test, e2e다.

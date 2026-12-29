@@ -15,6 +15,7 @@
     "globe": "node tools/make-globe.mjs",
     "test": "node tools/test.mjs",
     "build": "tsc --noEmit && vite build",
+    "build:pages": "tsc --noEmit && vite build --base=/waypoint/ --outDir ../pages --emptyOutDir",
     "preview": "vite preview",
     "test:e2e": "playwright test --project=edge",
     "bench": "playwright test --project=bench --workers=1",
