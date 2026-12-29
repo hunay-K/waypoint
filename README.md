@@ -31,3 +31,15 @@ V1 상태 그대로라면 이 새 폴더를 사용하면 됩니다. 이미 별�
     node serve.cjs
 
 마지막 명령은 http://127.0.0.1:4173 에 시제품을 엽니다. 기존 게임 로직과 V2 문서 수치 간 대조는 본편 물리, 그래픽, 브라우저 통합 시험과 구분합니다.
+
+## 라이선스
+
+코드, 문서와 직접 만든 기체 모델은 [MIT 라이선스](LICENSE)입니다. 저장소에 함께 든 아래의 외부 자료에는 MIT가 적용되지 않고 각자의 조건을 따릅니다.
+
+|자료|들어 있는 곳|조건|
+|---|---|---|
+|OpenStreetMap을 가공한 공항 자료와 공항 모델|app/tools/sources, app/src/world/airport, app/public/models의 공항|ODbL 1.0, © OpenStreetMap contributors|
+|Copernicus DEM, Sentinel-2, NOAA ETOPO, NASA Blue Marble로 만든 지형과 영상|app/public/world|각 제공 기관의 조건과 출처 표기|
+|OurAirports, NGA EGM2008|app/tools/sources, app/src/world|공개 도메인|
+
+출처 표기의 정확한 문구와 조건은 [app/PROGRESS.md](app/PROGRESS.md)와 [app/src/world/sources.ts](app/src/world/sources.ts)에 있습니다. 게임이 쓰는 CesiumJS는 Apache-2.0입니다. 온라인 날씨(Open-Meteo)는 비상업 용도만 무료입니다.
