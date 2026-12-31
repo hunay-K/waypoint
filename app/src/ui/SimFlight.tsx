@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { specOf } from '../aircraft/specs'
 import { HELP } from '../cockpit/bindings'
+import { createDialWheel, isDial } from '../cockpit/dial'
 import { drawAtlas, drawInstrument, MAP_ZOOM, type Reading } from '../cockpit/instruments'
 import { ATLAS, cockpitOf, HOME_VIEW, ZOOM, type ControlId, type ScreenId, type View } from '../cockpit/layout'
 import { readout, type Readout } from '../cockpit/readout'
@@ -114,7 +115,7 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
     /** 배속을 쓸 수 없는 이유 */
     let limited: string | null = null
     let blockedAt = 0, shownOps = '', shownMission = '', shownArea = '', warnedEdge = false
-    const spec = specOf(plan.aircraft), { controlAt } = cockpitOf(plan.aircraft)
+    const spec = specOf(plan.aircraft), { controlAt, wheelAt } = cockpitOf(plan.aircraft)
     const calm: FlightConfig = voyage?.config ?? plan.free ?? { sessionId: plan.sessionId, wind: WINDS.calm, start: { place: 'runway', assist: 'auto', payloadKg: PASSENGERS_KG, fuelKg: spec.fuelCapacityKg, seed: 0 } }
     // 공중에서 시작하는 높이는 지면의 봉우리로 정하므로 Worker와 같은 자료를 본다.
     const wide = plan.free ? createEarthGround() : null
@@ -352,7 +353,7 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
 
     // ── 마우스. 왼쪽은 조작면, 오른쪽은 둘러보기에만 쓴다.
     const area = () => stage.current!.getBoundingClientRect()
-    const under = (e: MouseEvent) => { const r = area(); return inCockpit() ? controlAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, looks.cockpit, r.width / r.height) : null }
+    const under = (e: MouseEvent, at = controlAt) => { const r = area(); return inCockpit() ? at((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, looks.cockpit, r.width / r.height) : null }
     function dropDrag() {
       clearTimeout(hintTimer)
       setHint(null)
@@ -407,12 +408,17 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
       dropDrag()
       if (id && !moved && HELP[id].press && e.type === 'pointerup') command(id)
     }
+    const turned = createDialWheel()
     function wheel(e: WheelEvent) {
       e.preventDefault()
       if (now.current.phase.name !== 'running') return
-      const id = under(e)
+      const id = under(e, wheelAt)
       if (id === 'MAP') return zoomMap(e.deltaY)
-      if (id === 'HDG' || id === 'ALT' || id === 'TRIM') return nudge(id, -Math.sign(e.deltaY) * { HDG: 1, ALT: 10, TRIM: 0.02 }[id])
+      if (isDial(id)) {
+        const value = input && turned(id, HELP[id].drag!.start(input.want), e.deltaY, e.timeStamp)
+        if (value !== null) command(id, value)
+        return
+      }
       const look = looks[now.current.place]
       look.zoom = clamp(look.zoom * Math.exp(-e.deltaY * 0.001), ZOOM.min, ZOOM.max)
     }
@@ -843,6 +849,6 @@ const KEY_ROWS = [
 const PilotKeys = () => (
   <details><summary>조작 방법</summary>
     <Facts rows={KEY_ROWS.map(([keys, what]) => [withKeys(keys), what])} />
-    <p className="hint">조종석에서는 레버와 노브를 마우스로 끌고 스위치를 누를 수 있습니다. 오른쪽 버튼으로 끌면 둘러보고 휠로 확대합니다. 표준 배열 게임패드는 왼쪽 스틱이 조종간, 트리거가 출력입니다.</p>
+    <p className="hint">조종석에서는 레버와 노브를 마우스로 끌고 스위치를 누를 수 있습니다. 방향과 고도는 노브, 이름표나 선택값 위에서 휠을 굴려도 바뀌며 빠르게 굴리면 크게 바뀝니다. 오른쪽 버튼으로 끌면 둘러보고 휠로 확대합니다. 표준 배열 게임패드는 왼쪽 스틱이 조종간, 트리거가 출력입니다.</p>
   </details>
 )

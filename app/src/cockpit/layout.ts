@@ -48,6 +48,9 @@ type Labelled = Exclude<ControlId, 'MAP'>
 export const LABEL_PX = Object.fromEntries((['ASSIST', 'HDG', 'ALT', 'TRIM', 'POWER', 'FLAP', 'BRAKE', 'GEAR', 'LIGHT'] satisfies Labelled[])
   .map((id, n) => [id, { x: 500 + n % 5 * 200, y: 440 + Math.floor(n / 5) * 60, w: 190, h: 44 }])) as Record<Labelled, Pixels>
 
+/** 보조 모드 표시 안에서 고른 방향과 고도가 놓이는 자리 */
+export const HOLD_PX = { HDG: { x: 330, w: 208 }, ALT: { x: 560, w: 208 } } as const
+
 /** 조작면의 반너비와 반높이(m) */
 const HALF: Record<Labelled, readonly [number, number]> = {
   ASSIST: [0.03, 0.02], HDG: [0.026, 0.024], ALT: [0.026, 0.024], TRIM: [0.036, 0.036], POWER: [0.036, 0.042], FLAP: [0.036, 0.042], BRAKE: [0.036, 0.036], GEAR: [0.036, 0.042], LIGHT: [0.03, 0.036],
@@ -131,6 +134,34 @@ function build({ eyeM: EYE, panel, mode, mission, row, stick }: Plan) {
     TRIM: below('TRIM'), POWER: below('POWER'), FLAP: below('FLAP'), BRAKE: below('BRAKE'), GEAR: below('GEAR'), LIGHT: below('LIGHT'),
   }
 
+  type Box = readonly [ControlId, Pick<ControlPlace, 'centerM' | 'halfM'>]
+  const boxOf = (id: ControlId, [a, b, c]: readonly V3[]): Box => [id, { centerM: [0, 1, 2].map(i => (a[i] + c[i]) / 2) as unknown as V3, halfM: [Math.hypot(...a.map((v, i) => b[i] - v)) / 2, Math.hypot(...b.map((v, i) => c[i] - v)) / 2] }]
+  const controls = Object.entries(CONTROLS) as [ControlId, ControlPlace][]
+  const chosen = (id: 'HDG' | 'ALT') => screen(mode.left + 0.4 * HOLD_PX[id].x / SCREEN_PX.MODE.w, 0.4 * HOLD_PX[id].w / SCREEN_PX.MODE.w, 0.485, 0.555).corners
+  const wheels: Box[] = [...controls, ...(['HDG', 'ALT'] as const).flatMap(id => [boxOf(id, LABELS[id].corners), boxOf(id, chosen(id))])]
+  /** 카메라가 항상 시선 기준점에 있으므로 원점에서 나가는 광선과 상자의 교차만 본다. */
+  const hit = (boxes: readonly Box[]) => (x: number, y: number, view: View, aspect: number): ControlId | null => {
+    const { forward, right, down } = basisOf(view)
+    const { tanX, tanY } = lens(aspect, view.zoom)
+    const [r, d] = [(x - 0.5) * 2 * tanX, (y - 0.5) * 2 * tanY]
+    const ray = [0, 1, 2].map(i => forward[i] + right[i] * r + down[i] * d) as unknown as V3
+    let found: ControlId | null = null
+    let nearest = Infinity
+    for (const [id, c] of boxes) {
+      const offset: V3 = [c.centerM[0] - EYE[0], c.centerM[1] - EYE[1], c.centerM[2] - EYE[2]]
+      let [enter, leave] = [0, Infinity]
+      for (const [axis, half] of [[HOME.forward, THICK_M], [HOME.right, c.halfM[0]], [HOME.down, c.halfM[1]]] as const) {
+        const [center, speed] = [dot(offset, axis), dot(ray, axis)]
+        if (Math.abs(speed) < 1e-9) { if (Math.abs(center) > half) enter = Infinity; continue }
+        const [a, b] = [(center - half) / speed, (center + half) / speed]
+        enter = Math.max(enter, Math.min(a, b))
+        leave = Math.min(leave, Math.max(a, b))
+      }
+      if (enter <= leave && enter < nearest) { nearest = enter; found = id }
+    }
+    return found
+  }
+
   return {
     EYE, SCREENS, LABELS, CONTROLS, stick, column,
     /** 기체 좌표의 점이 화면에서 놓이는 자리. 왼쪽 위가 (0, 0), 오른쪽 아래가 (1, 1)이다. 뒤에 있으면 null. */
@@ -142,31 +173,10 @@ function build({ eyeM: EYE, panel, mode, mission, row, stick }: Plan) {
       const { tanX, tanY } = lens(aspect, view.zoom)
       return { x: 0.5 + dot(d, right) / depth / tanX / 2, y: 0.5 + dot(d, down) / depth / tanY / 2 }
     },
-    /**
-     * 화면 자리에서 시선이 가장 먼저 만나는 조작면. 유리와 장식은 목록에 없으므로 가리지 않는다.
-     * 카메라가 항상 시선 기준점에 있으므로 원점에서 나가는 광선과 상자의 교차만 본다.
-     */
-    controlAt(x: number, y: number, view: View, aspect: number): ControlId | null {
-      const { forward, right, down } = basisOf(view)
-      const { tanX, tanY } = lens(aspect, view.zoom)
-      const [r, d] = [(x - 0.5) * 2 * tanX, (y - 0.5) * 2 * tanY]
-      const ray = [0, 1, 2].map(i => forward[i] + right[i] * r + down[i] * d) as unknown as V3
-      let found: ControlId | null = null
-      let nearest = Infinity
-      for (const [id, c] of Object.entries(CONTROLS) as [ControlId, ControlPlace][]) {
-        const offset: V3 = [c.centerM[0] - EYE[0], c.centerM[1] - EYE[1], c.centerM[2] - EYE[2]]
-        let [enter, leave] = [0, Infinity]
-        for (const [axis, half] of [[HOME.forward, THICK_M], [HOME.right, c.halfM[0]], [HOME.down, c.halfM[1]]] as const) {
-          const [center, speed] = [dot(offset, axis), dot(ray, axis)]
-          if (Math.abs(speed) < 1e-9) { if (Math.abs(center) > half) enter = Infinity; continue }
-          const [a, b] = [(center - half) / speed, (center + half) / speed]
-          enter = Math.max(enter, Math.min(a, b))
-          leave = Math.min(leave, Math.max(a, b))
-        }
-        if (enter <= leave && enter < nearest) { nearest = enter; found = id }
-      }
-      return found
-    },
+    /** 화면 자리에서 시선이 가장 먼저 만나는 조작면. 유리와 장식은 목록에 없으므로 가리지 않는다. */
+    controlAt: hit(controls),
+    /** 휠이 돌릴 조작면. 방향과 고도 다이얼은 손잡이가 작아 이름표와 선택값 위에서도 돌아간다. */
+    wheelAt: hit(wheels),
   }
 }
 export type Cockpit = ReturnType<typeof build>

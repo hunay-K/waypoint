@@ -80,10 +80,24 @@ test('조종석: 스위치, 레버, 노브를 마우스로 조작하면 계기�
   // 노브. 돌리면 선택값만, 누르면 유지 모드가 바뀐다.
   const knob = spot(page, 'HDG')
   await page.mouse.move(knob.x, knob.y)
-  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -100)
+  for (let i = 0; i < 5; i++) { await page.mouse.wheel(0, -100); await page.waitForTimeout(120) }
   await expect(read(page, 'hdg')).toHaveText('005° 꺼짐')
+  // 한꺼번에 굴린 다섯 칸은 두 칸만 1도이고 나머지는 5도씩 넘어간다.
+  await page.waitForTimeout(250)
+  await page.mouse.wheel(0, -500)
+  await expect(read(page, 'hdg')).toHaveText('020° 꺼짐')
   await page.mouse.click(knob.x, knob.y)
-  await expect(read(page, 'hdg')).toHaveText('005° 유지 중')
+  await expect(read(page, 'hdg')).toHaveText('020° 유지 중')
+  // 이름표와 선택값 위에서도 다이얼이 돌고 시야는 확대되지 않는다.
+  const { SCREENS } = cockpitOf('hani12'), { u0, u1, v0, v1 } = SCREENS.MODE.rect, { width, height } = page.viewportSize()!
+  const look = await read(page, 'look').textContent()
+  await page.mouse.move((u0 + (u1 - u0) * 0.6) * width, (v0 + v1) / 2 * height)
+  await page.mouse.wheel(0, -500)
+  await expect(read(page, 'alt')).toHaveText('600 m 꺼짐')
+  await page.mouse.move(knob.x + 0.05 * width, knob.y)
+  await page.mouse.wheel(0, 100)
+  await expect(read(page, 'hdg')).toHaveText('019° 유지 중')
+  await expect(read(page, 'look')).toHaveText(look!)
 })
 
 test('조종석: 0.4초 뒤 도움말, 둘러보기와 확대, 시선 복원, 지도 배율이 서로 섞이지 않는다', async ({ page }) => {

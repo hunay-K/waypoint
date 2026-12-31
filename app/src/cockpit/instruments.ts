@@ -2,7 +2,7 @@ import type { SimFrame } from '../sim/frame'
 import type { MissionView } from '../sim/state'
 import { withKeys } from '../input/keys'
 import { HELP } from './bindings'
-import { LABEL_PX, SCREEN_PX, type ScreenId } from './layout'
+import { HOLD_PX, LABEL_PX, SCREEN_PX, type ScreenId } from './layout'
 import { nextPoint, type Readout, type Value } from './readout'
 
 export interface Reading { frame: SimFrame; text: Readout; late: boolean; light: boolean; mapZoom: number }
@@ -151,8 +151,8 @@ function mode(c: Ctx, w: number, h: number, { text: t }: Reading) {
     text(c, v.selected, x, 72, 30)
     badge(c, v.on ? '유지 중' : '꺼짐', v.on, x + 124, 42, 84, 36)
   }
-  hold('방향', t.hdg, 330)
-  hold('고도', t.alt, 560)
+  hold('방향', t.hdg, HOLD_PX.HDG.x)
+  hold('고도', t.alt, HOLD_PX.ALT.x)
   if (t.alerts.length) {
     c.fillStyle = ALERT; c.fillRect(790, 12, w - 802, h - 24)
     text(c, t.alerts[0], 790 + (w - 802) / 2, h / 2 + 11, 28, '#241a05', 'center', 700)

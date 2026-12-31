@@ -33,11 +33,11 @@ export const HELP: Record<ControlId, Binding> = {
     drag: { start: w => w.trim, to: (s, dx, dy) => clamp(round(s + (dx - dy) * 2, 0.02), -1, 1), unit: v => `${Math.round(v * 100)}%` },
   },
   HDG: {
-    name: '방향 유지', how: '끌거나 휠로 값 선택, 눌러서 적용. {KeyR}, 값은 {Comma} {Period}', press: true, now: r => `선택 ${r.hdg.selected}, ${r.hdg.on ? '작동 중' : '꺼짐'}`,
+    name: '방향 유지', how: '끌거나 휠로 값 선택(빠르게 굴리면 크게), 눌러서 적용. {KeyR}, 값은 {Comma} {Period}', press: true, now: r => `선택 ${r.hdg.selected}, ${r.hdg.on ? '작동 중' : '꺼짐'}`,
     drag: { start: w => w.hdgDeg, to: (s, dx, dy) => (round(s + (dx - dy) * 180, 1) % 360 + 360) % 360, unit: v => `${v}°` },
   },
   ALT: {
-    name: '고도 유지', how: '끌거나 휠로 값 선택, 눌러서 적용. {KeyV}, 값은 {BracketLeft} {BracketRight}', press: true, now: r => `선택 ${r.alt.selected}, ${r.alt.on ? '작동 중' : '꺼짐'}`,
+    name: '고도 유지', how: '끌거나 휠로 값 선택(빠르게 굴리면 크게), 눌러서 적용. {KeyV}, 값은 {BracketLeft} {BracketRight}', press: true, now: r => `선택 ${r.alt.selected}, ${r.alt.on ? '작동 중' : '꺼짐'}`,
     drag: { start: w => w.altM, to: (s, dx, dy) => clamp(round(s + (dx - dy) * 1000, 10), 50, MAX_ALTITUDE_M), unit: (v, units) => { const h = heightIn(v, units); return `${h.value} ${h.unit}` } },
   },
   GEAR: { name: '착륙 장치', how: '클릭, {KeyG}', press: true, now: r => r.gear },
