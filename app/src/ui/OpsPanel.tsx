@@ -1,4 +1,4 @@
-import { boundName } from '../input/keys'
+import { boundName, withKeys } from '../input/keys'
 import type { Message, Stage, TaskId } from '../ops/operation'
 import { BOARDING, spentSec, taskProgress, unfinished } from '../ops/operation'
 import type { SimState } from '../sim/state'
@@ -41,12 +41,13 @@ export function opsView(s: SimState, weather: Weather | null, { fromId, toId, ki
   }
 }
 
-export function OpsPanel({ view, onOrder }: { view: OpsView; onOrder(edge: string): void }) {
+export function OpsPanel({ view, tip, onOrder, onTip }: { view: OpsView; tip: string | null; onOrder(edge: string): void; onTip(): void }) {
   const { stage } = view, ask = view.messages.findLast(m => m.action), last = view.messages.at(-1)
   const waiting = stage === 'parked' || stage === 'servicing'
   return (
     <section className="ops" aria-label="지상 서비스와 관제" onMouseDown={e => e.preventDefault()}>
       <p className="ops-now"><b>{view.clock}</b><small>{view.weather}</small>{view.dueMin !== null && <small className={view.dueMin < 0 ? 'late' : undefined}>{view.dueMin < 0 ? '납기를 넘겼습니다. 기본 운임만 받습니다.' : `납기까지 ${view.dueMin}분`}</small>}</p>
+      {tip && <div className="ops-tip"><p role="status">{withKeys(tip)}</p><button aria-label="안내 닫기" onClick={onTip}>×</button></div>}
       {waiting && <>
         <ul className="ops-tasks">
           {view.tasks.map(t => (

@@ -190,7 +190,7 @@ test('비행 계산이 멎으면 지연을 표시하고 2초 뒤 멈춰 마지�
   await mute(true)
   await expect(page.getByRole('dialog')).toContainText('다시 연결했습니다', { timeout: 6000 })
   await mute(false)
-  expect(page.workers()).toHaveLength(1)
+  await expect.poll(() => page.workers().length).toBe(1)
   await button(page, '계속 비행').click()
   await expect(read(page, 'time')).not.toHaveText(last!)
   expect(await numberIn(page, 'groundspeed')).toBeGreaterThan(5)
@@ -232,7 +232,8 @@ for (const who of PILOTS) for (const [fps, quality] of [[30, 'low'], [60, 'mediu
     await page.keyboard.press('KeyC')
     await expect(page.locator('.sim')).toHaveAttribute('data-place', 'cockpit')
     const result = page.getByRole('dialog')
-    await expect(result).toContainText('재생을 마쳤습니다', { timeout: 30_000 })
+    // 컴퓨터가 바쁘면 게임이 배속을 낮춘다. 1배속이면 60초 기록의 재생에 60초가 넘게 걸린다.
+    await expect(result).toContainText('재생을 마쳤습니다', { timeout: 90_000 })
     await expect(result).toContainText('0.000 m')
     await expect(result).toContainText('모두 일치')
     await expect(read(page, 'heading')).toHaveText(recorded!)

@@ -7,6 +7,7 @@ import { Board } from './Board'
 import { onOtherTab } from './channel'
 import { Flight, type FlightExit, type FlightPlan } from './Flight'
 import { Hangar } from './Hangar'
+import { Guide, Learn } from './Learn'
 import { Logbook } from './Logbook'
 import { Operation, Result, type Outcome } from './Operation'
 import type { Screen } from './parts'
@@ -15,13 +16,14 @@ import { MIGRATION_NOTE, prototypeSummary, readPrototype, Saves } from './Saves'
 import { SettingsPanel, useSettings } from './SettingsPanel'
 import { loadWeather } from '../weather/openMeteo'
 import { fixedWeather } from '../weather/weather'
+import { lessonOf, type LessonId } from '../tutorial/lessons'
 import type { LonLat } from '../world/airport/graph'
 import { portOf } from '../world/airport/port'
 import { openAll, openRegion } from '../world/packs'
 import { departBlock, freeConfig, payloadOf, routeSnapshot, startFuelKg, utcAt, voyageOf, zoneOf, type FreeChoice, type RouteChoice, type RouteSnapshot } from './voyage'
 import { jobName, routeText } from './text'
 
-type View = 'board' | 'hangar' | 'log'
+type View = 'board' | 'hangar' | 'log' | 'learn'
 interface Notice { text: string; retry?: () => void }
 
 export function App({ career }: { career: Career }) {
@@ -169,9 +171,12 @@ export function App({ career }: { career: Career }) {
     setSim({ sessionId, title: `${aircraft(spec).name} 자유비행`, aircraft: spec, owner: { pilotId: pilot.id }, free: freeConfig(sessionId, spec, choice, ready.weather, Date.now()) })
   }
 
+  const learn = (lesson: LessonId) => setSim({ sessionId: crypto.randomUUID(), title: `${lessonOf(lesson).name} 수업`, aircraft: 'hani12', owner: null, lesson })
+
   const land = async (exit: FlightExit) => {
     setFlight(null)
     setView(exit.to)
+    if (exit.to === 'learn' && exit.next) learn(exit.next)
     if (exit.to === 'board' && exit.failed) setOutcome({ kind: 'failed', contract: exit.failed })
     await refresh().catch(() => setNotice({ text: '최신 기록을 읽지 못했습니다. 페이지를 새로 고침하세요.' }))
   }
@@ -189,7 +194,7 @@ export function App({ career }: { career: Career }) {
         <strong className="brand">WAYPOINT</strong>
         <span>현재 공항 <b>{airportName(pilot.airportId)}</b></span>
         <nav>
-          {([['board', '의뢰'], ['hangar', '격납고'], ['log', '비행 일지']] as const).map(([id, name]) =>
+          {([['board', '의뢰'], ['hangar', '격납고'], ['log', '비행 일지'], ['learn', '튜토리얼']] as const).map(([id, name]) =>
             <button key={id} aria-current={view === id ? 'page' : undefined} onClick={() => open(id)}>{name}</button>)}
         </nav>
         <span className="stats">
@@ -204,8 +209,10 @@ export function App({ career }: { career: Career }) {
           <button disabled={busy} onClick={() => run(() => career.endFree(pilot.id, session.id))}>자유비행 끝내기</button>
         </div>
       )}
+      <Guide save={save} invite={view === 'board'} onLesson={learn} />
       <main>
-        {view === 'log' ? <Logbook {...screen} onBoard={() => open('board')} />
+        {view === 'learn' ? <Learn save={save} onLesson={learn} onBoard={() => open('board')} />
+          : view === 'log' ? <Logbook {...screen} onBoard={() => open('board')} />
           : view === 'hangar' ? <Hangar key={pilot.id} {...screen} focus={focus} onFree={freeFlight}
               onTrial={() => setSim({ sessionId: crypto.randomUUID(), title: '하늬 12 시험 비행', aircraft: 'hani12', owner: null })} />
           : outcome ? <Result {...screen} outcome={outcome} onNext={() => setOutcome(null)} onHangar={() => open('hangar')}

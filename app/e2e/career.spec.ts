@@ -9,6 +9,7 @@ for (const who of PILOTS) test(`Q01 키보드만으로 여객 4회, 격납고와
   for (const balance of ['6,000 CR', '9,000 CR', '12,000 CR', '15,000 CR']) {
     await tabTo(page, '의뢰 수락')
     await page.keyboard.press('Enter')
+    await expect(button(page, '단축 운항')).toBeVisible()
     await tabTo(page, '단축 운항')
     await page.keyboard.press('Enter')
     await expect(button(page, '보조 조종으로 출발')).toBeFocused()
@@ -52,6 +53,18 @@ for (const who of PILOTS) test(`Q01 키보드만으로 여객 4회, 격납고와
   await button(page, '격납고').click()
   await expect(button(page, /^하늬 12/)).toContainText('보유김포')
   await expect(page.locator('.preview img[alt="하늬 12 외형"]')).toHaveJSProperty('naturalWidth', 1440)
+})
+
+test('출발 준비 화면은 뜨는 순간 출발 버튼에 초점을 주고, 그 뒤에 초점을 빼앗지 않는다', async ({ page }) => {
+  await page.goto('/')
+  // 화면이 바뀐 직후, 다른 일이 끼어들기 전의 초점을 적어 둔다.
+  await page.evaluate(() => {
+    const seen = window as unknown as { focused?: string }
+    new MutationObserver(() => { if (seen.focused === undefined && document.querySelector('.preflight')) seen.focused = document.activeElement?.textContent ?? '' }).observe(document.body, { childList: true, subtree: true })
+  })
+  await button(page, '의뢰 수락').click()
+  await expect(button(page, '실지형으로 출발')).toBeFocused()
+  expect(await page.evaluate(() => (window as unknown as { focused?: string }).focused)).toBe('실지형으로 출발')
 })
 
 for (const who of PILOTS) test(`Q03 대여기는 3,000 CR, 소유기는 3,500 CR을 받고 소유기는 도착지에 남는다 (${who})`, async ({ page }) => {

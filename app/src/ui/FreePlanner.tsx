@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { specOf } from '../aircraft/specs'
 import { aircraft } from '../domain/pilot'
 import type { Airframe } from '../domain/types'
@@ -21,7 +21,7 @@ export function FreePlanner({ airframe, base, busy, onStart, onClose }: {
   const [choice, setChoice] = useState<FreeChoice>({ from: { airportId: base }, weather: 'clear', time: '11:00', assist: 'auto', fuelKg: Math.round(freeFuelKg(airframe.fuelKg, airframe.spec)) })
   const set = (patch: Partial<FreeChoice>) => setChoice(old => ({ ...old, ...patch }))
   const { from } = choice, air = !('airportId' in from), go = useRef<HTMLButtonElement>(null)
-  useEffect(() => go.current?.focus({ preventScroll: true }), [])
+  useLayoutEffect(() => go.current?.focus({ preventScroll: true }), [])
   const block = isTime(choice.time) ? null : '출발 시각을 입력하세요.'
   return (
     <Split view="지도"

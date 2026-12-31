@@ -10,6 +10,7 @@ import type { Reading } from '../sim/FlightModel'
 import { createV1Flight, type V1Setup } from '../sim/v1Flight'
 import { createV1Renderer } from '../sim/v1View'
 import type { Arrival, Career, Snapshot } from '../storage/career'
+import type { LessonId } from '../tutorial/lessons'
 import { onOtherTab } from './channel'
 import { Cancelling, Lost, SaveFailed } from './flightModals'
 import { Keys } from './Operation'
@@ -18,7 +19,7 @@ import { SettingsPanel, useSettings } from './SettingsPanel'
 import { createSound, levels } from './sound'
 
 export interface FlightPlan { title: string; setup: V1Setup; snapshot: Snapshot | null; save: Save }
-export type FlightExit = { to: 'board'; failed?: ContractRecord } | { to: 'hangar' }
+export type FlightExit = { to: 'board'; failed?: ContractRecord } | { to: 'hangar' } | { to: 'learn'; next?: LessonId }
 
 const SNAPSHOT_TICKS = 30 * 60
 const RATES = [1, 2, 4]

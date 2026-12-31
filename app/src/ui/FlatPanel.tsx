@@ -9,8 +9,10 @@ const SCREEN_NAMES: Record<string, string> = { PRIMARY: '주 비행 계기', MAP
  * 초점을 받을 수 있는 평면 계기 화면. 3D 조종석과 같은 그림과 명령을 쓴다.
  * 낮은 해상도이거나 조종석을 불러오지 못했을 때 기본으로 열린다.
  */
-export function FlatPanel({ root, onCommand, onNudge, onBrake, onWheelMap }: {
+export function FlatPanel({ root, mark = [], onCommand, onNudge, onBrake, onWheelMap }: {
   root: RefObject<HTMLElement | null>
+  /** 수업에서 볼 곳으로 표시할 화면과 조작 */
+  mark?: readonly (ControlId | ScreenId)[]
   onCommand(id: ControlId, value?: number): void
   onNudge(id: 'HDG' | 'ALT' | 'TRIM' | 'POWER', by: number): void
   onBrake(down: boolean): void
@@ -18,9 +20,15 @@ export function FlatPanel({ root, onCommand, onNudge, onBrake, onWheelMap }: {
 }) {
   // 제동을 누르고 있는데 계기가 닫히면 손을 떼는 신호를 받을 버튼이 없다.
   useEffect(() => () => onBrake(false), [])
+  // 계기의 높이는 화면 폭과 글자 크기에 따라 다르다. 위에 뜨는 안내가 덮지 않게 알려 준다.
+  useEffect(() => {
+    const el = root.current!, sim = el.parentElement!, watch = new ResizeObserver(() => sim.style.setProperty('--flat', `${el.offsetHeight}px`))
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
   /** 값은 비행 화면이 계기를 그릴 때 data-now에 채운다. */
   const control = (id: ControlId, buttons: ReactNode) => (
-    <div className="flat-control" role="group" aria-label={HELP[id].name}>
+    <div className="flat-control" data-marked={mark.includes(id)} role="group" aria-label={HELP[id].name}>
       <span>{HELP[id].name}<b data-now={id} /></span>
       <div>{buttons}</div>
     </div>
@@ -32,7 +40,7 @@ export function FlatPanel({ root, onCommand, onNudge, onBrake, onWheelMap }: {
     <section ref={root} className="flat" aria-label="평면 계기" onMouseDown={e => e.preventDefault()}>
       <div className="flat-screens">
         {SHOWN.map(id => (
-          <canvas key={id} data-screen={id} role="img" aria-label={SCREEN_NAMES[id]} width={SCREEN_PX[id].w} height={SCREEN_PX[id].h}
+          <canvas key={id} data-screen={id} data-marked={mark.includes(id)} role="img" aria-label={SCREEN_NAMES[id]} width={SCREEN_PX[id].w} height={SCREEN_PX[id].h}
             style={{ flexGrow: SCREEN_PX[id].w }} onWheel={id === 'MAP' ? e => onWheelMap(e.deltaY) : undefined} />
         ))}
       </div>

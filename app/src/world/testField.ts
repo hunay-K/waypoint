@@ -45,7 +45,13 @@ export const testFieldEnvironment = (wind: Wind): Environment => ({
   },
 })
 
-export function testFieldWorld(start: Start, wind: Wind, spec: AircraftSpec): World {
-  const env = testFieldEnvironment(wind)
-  return { create: () => createFlight(spec, start, env).state, env: () => env }
+/** 조종을 배우는 비행. 목표를 보이거나 세지 않지만 입문 보조가 활주로로 돌아올 길은 남긴다. 공중이면 활주로의 남쪽 끝에서 approachM만큼 앞에서 시작한다. */
+export interface Drill { approachM: number }
+export function testFieldWorld(start: Start, wind: Wind, spec: AircraftSpec, drill?: Drill): World {
+  const field = testFieldEnvironment(wind), env = drill ? { ...field, goals: [], nav: TEST_FIELD.goals, chart: { ...field.chart, route: [] } } : field
+  const create = () => {
+    const { state } = createFlight(spec, start, env)
+    return drill && start.place === 'air' ? { ...state, posM: [0, -drill.approachM, state.posM[2]] as V3 } : state
+  }
+  return { create, env: () => env }
 }

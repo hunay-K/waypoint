@@ -18,6 +18,9 @@ import { createLink, spawnWorker, type Link, type WorkerReply } from '../sim/lin
 import { clamp, length, sub } from '../sim/math'
 import type { AssistMode, MissionView, SimState } from '../sim/state'
 import type { Arrival, Career } from '../storage/career'
+import { createCoach, lessonConfig, lessonOf, nextLesson, type LessonId, type LessonView, type Sight } from '../tutorial/lessons'
+import { changeProgress, progress } from '../tutorial/progress'
+import { nextTip, TIPS, type TipId } from '../tutorial/tips'
 import { createWeatherFeed, loadWeather } from '../weather/openMeteo'
 import { portOf } from '../world/airport/port'
 import { createEarthGround } from '../world/ground'
@@ -31,6 +34,7 @@ import { onOtherTab } from './channel'
 import { FlatPanel } from './FlatPanel'
 import { Cancelling, Lost, SaveFailed } from './flightModals'
 import { FreePanel, freeView, type FreeView } from './FreePanel'
+import { LessonPanel } from './LessonPanel'
 import { MissionPanel } from './MissionPanel'
 import { OpsPanel, opsView, type OpsView } from './OpsPanel'
 import { Facts, Modal } from './parts'
@@ -40,8 +44,8 @@ import { SettingsPanel, useSettings } from './SettingsPanel'
 import { createSound, levels } from './sound'
 import { PASSENGERS_KG, powerHeld, rateReason, windBlock, type RouteSnapshot, type Voyage } from './voyage'
 
-/** owner가 없으면 경력과 무관한 하늬 12 시험 비행이다. 저장소를 읽거나 쓰지 않는다. voyage는 의뢰를 수행하는 실지형 비행이나 훈련, free는 자유비행의 출발 조건이다. */
-export interface SimPlan { sessionId: string; title: string; aircraft: AircraftId; owner: { pilotId: string } | null; voyage?: Voyage; free?: FlightConfig }
+/** owner가 없으면 경력과 무관한 하늬 12 시험 비행이다. 저장소를 읽거나 쓰지 않는다. voyage는 의뢰를 수행하는 실지형 비행이나 훈련, free는 자유비행의 출발 조건, lesson은 저장소를 쓰지 않는 비행 교습이다. */
+export interface SimPlan { sessionId: string; title: string; aircraft: AircraftId; owner: { pilotId: string } | null; voyage?: Voyage; free?: FlightConfig; lesson?: LessonId }
 
 const SNAPSHOT_TICKS = 30 * 60
 /** 이만큼 이어서 기다리면 자료를 기다린다는 창을 띄운다. 짧은 대기는 알리지 않는다. */
@@ -64,7 +68,7 @@ const WINDS = {
 } as const
 
 type Phase =
-  | { name: 'brief' | 'running' | 'saving' | 'lost' | 'broken' | 'cancelling' | 'sources' | 'settings' }
+  | { name: 'brief' | 'running' | 'saving' | 'lost' | 'broken' | 'cancelling' | 'sources' | 'settings' | 'taught' }
   | { name: 'paused'; note?: string }
   | { name: 'ended'; reason: string }
   | { name: 'replayed'; differenceM: number; same: boolean; seconds: number }
@@ -73,12 +77,14 @@ type Phase =
 interface Hint { id: ControlId; x: number; y: number; dragging?: string }
 
 export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimPlan; onExit(exit: FlightExit): void }) {
-  const voyage = plan.voyage ?? null, route = voyage?.config.route, trial = !voyage && !plan.free
+  const voyage = plan.voyage ?? null, route = voyage?.config.route, lesson = plan.lesson ? lessonOf(plan.lesson) : null, trial = !voyage && !plan.free && !lesson
   const where = route || plan.free ? 'earth' : voyage ? 'aurora' : 'field'
-  const [phase, setPhase] = useState<Phase>({ name: trial ? 'brief' : 'running' })
+  const [phase, setPhase] = useState<Phase>({ name: trial || lesson ? 'brief' : 'running' })
   const [mission, setMission] = useState<MissionView | null>(null)
   const [area, setArea] = useState<FreeView | null>(null)
   const [ops, setOps] = useState<OpsView | null>(null)
+  const [tip, setTip] = useState<TipId | null>(null)
+  const [task, setTask] = useState<Omit<LessonView, 'now'> | null>(null)
   const [blocked, setBlocked] = useState<{ failures: number } | null>(null)
   const [slow, setSlow] = useState<string | null>(null)
   const [assist, setAssist] = useState<AssistMode>('auto')
@@ -95,6 +101,7 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
   const stage = useRef<HTMLDivElement>(null)
   const hud = useRef<HTMLDivElement>(null)
   const flat = useRef<HTMLElement>(null)
+  const marks = useRef<SVGSVGElement>(null)
   const live = useRef<ReturnType<typeof start>>(null)
   /** 화면 반복문이 읽는 최신 값. 매 프레임 다시 그리지 않으려고 React 상태와 따로 둔다. */
   const now = useRef({ phase, units, place, panel, scenery, replaying })
@@ -115,8 +122,8 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
     /** 배속을 쓸 수 없는 이유 */
     let limited: string | null = null
     let blockedAt = 0, shownOps = '', shownMission = '', shownArea = '', warnedEdge = false
-    const spec = specOf(plan.aircraft), { controlAt, wheelAt } = cockpitOf(plan.aircraft)
-    const calm: FlightConfig = voyage?.config ?? plan.free ?? { sessionId: plan.sessionId, wind: WINDS.calm, start: { place: 'runway', assist: 'auto', payloadKg: PASSENGERS_KG, fuelKg: spec.fuelCapacityKg, seed: 0 } }
+    const spec = specOf(plan.aircraft), { controlAt, wheelAt, placeOnScreen, outlineOf } = cockpitOf(plan.aircraft)
+    const calm: FlightConfig = voyage?.config ?? plan.free ?? (lesson && lessonConfig(lesson.id, plan.sessionId, 0, Date.now())) ?? { sessionId: plan.sessionId, wind: WINDS.calm, start: { place: 'runway', assist: 'auto', payloadKg: PASSENGERS_KG, fuelKg: spec.fuelCapacityKg, seed: 0 } }
     // 공중에서 시작하는 높이는 지면의 봉우리로 정하므로 Worker와 같은 자료를 본다.
     const wide = plan.free ? createEarthGround() : null
     const first = voyage?.resume ?? createHost(calm, null, null, wide).state
@@ -130,6 +137,7 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
     const frameMs: number[] = [], tickMs: number[] = [], keep = (list: number[], v: number) => { list.push(v); if (list.length > PERF_FRAMES) list.shift() }
     let perfAt = 0, perf = ''
     let noteTimer = 0, hintTimer = 0
+    let coach: ReturnType<typeof createCoach> | null = null, shownTask = '', taskNow = '', tipNow: TipId | null = null
     let drag: { id: ControlId | null; x: number; y: number; from: number; moved: boolean; look?: View } | null = null
 
     const go = (next: Phase) => { now.current.phase = next; setPhase(next); if (next.name !== 'running') sound?.hush() }
@@ -237,6 +245,42 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
       open()
       run()
     }
+    /** 수업을 처음부터 시작한다. 배속과 시선도 처음으로 돌려야 이미 한 일로 넘어가지 않는다. */
+    function teach() {
+      config = lessonConfig(lesson!.id, plan.sessionId, crypto.getRandomValues(new Uint32Array(1))[0], Date.now())
+      coach = createCoach(lesson!)
+      speed = mapZoom = 1
+      setRate(1)
+      Object.assign(looks.cockpit, HOME_VIEW)
+      Object.assign(looks.outside, OUTSIDE_VIEW)
+      if (scene?.cockpit === 'ready' && !now.current.panel) show('cockpit')
+      restart()
+    }
+    /** 해낸 단계를 넘기고, 바뀐 안내만 화면에 올린다. */
+    function guideLesson(frame: SimFrame, dt: number) {
+      if (!coach || now.current.scenery === 'loading') return
+      const sight: Sight = { frame, place: now.current.place, cockpit: scene?.cockpit === 'ready', look: looks.cockpit, rate: speed, mapZoom, units: now.current.units }
+      const finished = coach.update(sight, dt), view = coach.view(sight)
+      if (view) {
+        const { now: value, ...shown } = view, text = JSON.stringify(shown)
+        taskNow = value
+        if (text !== shownTask) { shownTask = text; setTask(shown); paintedAt = 0 }
+      }
+      if (!finished) return
+      changeProgress({ passed: [...new Set([...progress().passed, lesson!.id])] })
+      stop()
+      go({ name: 'taught' })
+    }
+    /** 만질 조작면과 볼 화면을 조종석 위에 두른다. */
+    function drawMarks() {
+      const lines = marks.current?.children
+      if (!lines?.length) return
+      const { width, height } = area(), look = looks.cockpit
+      for (const line of lines) {
+        const at = inCockpit() ? outlineOf(line.getAttribute('data-mark') as ControlId | ScreenId).map(p => placeOnScreen(p, look, width / height)) : [null]
+        line.setAttribute('points', at.every(p => p !== null) ? at.map(p => `${(p!.x * width).toFixed(1)},${(p!.y * height).toFixed(1)}`).join(' ') : '')
+      }
+    }
     /** 자유비행을 고른 곳에서 다시 시작한다. */
     function restart() {
       open()
@@ -303,7 +347,7 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
         if (await store(true)) onExit({ to: 'board' })
         return
       }
-      if (!plan.owner) return onExit({ to: 'hangar' })
+      if (!plan.owner) return onExit({ to: lesson ? 'learn' : 'hangar' })
       go({ name: 'saving' })
       if (await persist(() => career.endFree(plan.owner!.pilotId, plan.sessionId))) onExit({ to: 'hangar' })
     }
@@ -435,6 +479,7 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
       if (name !== 'running' || e.ctrlKey || e.altKey || e.metaKey) return
       // 평면 계기의 버튼에 초점이 있으면 Space와 Enter는 그 버튼의 것이다.
       if (onButton) return
+      if (coach && code === 'KeyE' && !e.repeat) coach.confirm()
       const key = code && PILOT_KEYS[code]
       if (!key) return
       e.preventDefault()
@@ -462,7 +507,7 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
         time: text.time, alert: link?.late ? '자료 지연' : text.alerts.join(', '), light: light ? '밝게' : '어둡게', brake: text.brake, trim: text.trim,
         hdg: `${text.hdg.selected} ${text.hdg.on ? '유지 중' : '꺼짐'}`, alt: `${text.alt.selected} ${text.alt.on ? '유지 중' : '꺼짐'}`, map: mapZoom.toFixed(2),
         look: `${looks[now.current.place].yawRad.toFixed(2)} ${looks[now.current.place].pitchRad.toFixed(2)} ${looks[now.current.place].zoom.toFixed(2)}`,
-        perf, quality: `${settings().quality} ${step}`,
+        perf, lesson: taskNow, quality: `${settings().quality} ${step}`,
       }
       for (const el of hud.current?.querySelectorAll<HTMLElement>('[data-read]') ?? []) put(el, plain[el.dataset.read!] ?? '')
     }
@@ -477,8 +522,9 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
         const c = input.sample(latest, dt)
         if (c) link!.send(c)
       }
-      if (!trial) watch(time, latest ?? null)
-      if (latest && now.current.phase.name === 'running') { measure(time, gapMs); listen(latest) }
+      if (voyage || plan.free) watch(time, latest ?? null)
+      if (latest && now.current.phase.name === 'running') { measure(time, gapMs); listen(latest); guideLesson(latest, dt) }
+      drawMarks()
       if (latest && latest.assist.mode !== shownMode) { shownMode = latest.assist.mode; setMode(shownMode) }
       if (scene && now.current.scenery === 'loading' && scene.cockpit !== 'loading') {
         const next = scene.cockpit === 'ready' ? 'ready' : 'no-cockpit'
@@ -557,6 +603,10 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
       }
       const view = opsView(state, link.weather, route), text = JSON.stringify(view)
       if (text !== shownOps) { shownOps = text; setOps(view) }
+      if (now.current.phase.name !== 'running') return
+      const seen = progress().tips, next = nextTip(tipNow, seen, { stage: view.stage, asking: view.messages.some(m => m.action), auto: latest.assist.mode === 'auto', limited: !!reason, rate: speed })
+      if (next.seen !== seen) changeProgress({ tips: next.seen })
+      if (next.now !== tipNow) setTip(tipNow = next.now)
     }
     function dropScene() {
       try { scene?.dispose() } catch { /* 이미 잃은 장치라 정리할 것이 없다. */ }
@@ -645,7 +695,9 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
 
     return {
       order, restart, abandon, back: () => go({ name: 'paused' }), ask: (name: 'cancelling' | 'sources' | 'settings') => { if (now.current.phase.name === 'running') pause(); go({ name }) }, retryGround: () => link?.retryGround(), retry: () => retry(),
-      begin, run, pause, replay, backToFlight, leave, ui, command, nudge, brake, zoomMap,
+      begin, teach, confirmStep: () => coach?.confirm(), skipStep: () => coach?.skip(),
+      closeTip() { if (tipNow) changeProgress({ tips: [...progress().tips, tipNow] }); setTip(tipNow = null) },
+      run, pause, replay, backToFlight, leave, ui, command, nudge, brake, zoomMap,
       engageAuto() {
         if (!input) return say(NOT_READY)
         input.engageAuto()
@@ -681,16 +733,19 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
     // 비행 한 번에 한 번만 시작한다. App이 세션 ID를 key로 준다.
   }, [])
 
+  const after = lesson && nextLesson(lesson.id)
   const read = (name: string, label: string) => <span><small>{label}</small><b data-read={name} /></span>
   const compact = place === 'cockpit' && scenery === 'ready'
-  const quit = voyage ? '저장 후 나가기' : plan.owner ? '격납고로 복귀' : '시험 비행 끝내기'
+  const quit = voyage ? '저장 후 나가기' : plan.owner ? '격납고로 복귀' : lesson ? '수업 끝내기' : '시험 비행 끝내기'
   /** 비행 중 버튼이 초점을 가져가면 Space 제동이 버튼을 누르므로 마우스로는 초점을 주지 않는다. */
   const quiet = { onMouseDown: (e: React.MouseEvent) => e.preventDefault() }
 
   return (
     <main className="sim" data-place={place} data-panel={panel} data-scene={scenery} data-replay={replaying}>
       <div ref={stage} className="stage" />
+      {task && <svg ref={marks} className="sim-marks" aria-hidden="true">{task.mark.map(id => <polygon key={id} data-mark={id} />)}</svg>}
       <div ref={hud}>
+        {lesson && task && phase.name !== 'brief' && phase.name !== 'taught' && <LessonPanel name={lesson.name} view={task} onConfirm={() => live.current?.confirmStep()} onSkip={() => live.current?.skipStep()} onLeave={() => live.current?.leave()} />}
         <div className="sim-top">
           <b>{replaying ? '기록 재생' : plan.title}</b><span data-read="next" /><span data-read="time" /><span>{slow ?? `${rate}배속`}</span>
         </div>
@@ -715,7 +770,7 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
           {hint.dragging ? <span>희망 {hint.dragging}</span> : <small>{withKeys(HELP[hint.id].how)}</small>}
         </div>
       )}
-      {ops && <OpsPanel view={ops} onOrder={edge => live.current?.order(edge)} />}
+      {ops && <OpsPanel view={ops} tip={TIPS.find(t => t.id === tip)?.text ?? null} onOrder={edge => live.current?.order(edge)} onTip={() => live.current?.closeTip()} />}
       {mission && <MissionPanel mission={mission} onRespond={() => live.current?.order('ops:respond')} />}
       {area && <FreePanel view={area} />}
       {blocked && phase.name === 'running' && (
@@ -735,10 +790,32 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
         <button {...quiet} aria-pressed={panel} onClick={() => live.current?.ui('panel')}>평면 계기 ({boundName('KeyI')})</button>
         <button {...quiet} onClick={() => live.current?.pause()}>정지 ({boundName('KeyP')})</button>
       </div>
-      {panel && <FlatPanel root={flat} onCommand={(id, v) => live.current?.command(id, v)} onNudge={(id, by) => live.current?.nudge(id, by)}
+      {panel && <FlatPanel root={flat} mark={task?.mark} onCommand={(id, v) => live.current?.command(id, v)} onNudge={(id, by) => live.current?.nudge(id, by)}
         onBrake={down => live.current?.brake(down)} onWheelMap={d => live.current?.zoomMap(d)} />}
 
-      {phase.name === 'brief' && (
+      {lesson && phase.name === 'brief' && (
+        <Modal title={plan.title} onClose={() => live.current?.leave()}>
+          <p>{lesson.about}</p>
+          <p>약 {lesson.minutes}분 걸립니다. 왼쪽 위의 안내대로 해내면 다음 단계로 넘어갑니다. 합성 시험 비행장이며 실제 비행 훈련에 쓸 수 없습니다.</p>
+          <div className="actions">
+            {/* 준비되면 버튼을 새로 그려 초점을 준다. 공중에서 시작하는 수업이 화면 없이 흘러가지 않게 한다. */}
+            <button key={String(scenery === 'loading')} className="primary" autoFocus disabled={scenery === 'loading'} onClick={() => live.current?.teach()}>{scenery === 'loading' ? '화면을 준비하는 중' : '수업 시작'}</button>
+            <button onClick={() => live.current?.leave()}>취소</button>
+          </div>
+        </Modal>
+      )}
+      {lesson && phase.name === 'taught' && (
+        <Modal title={`${lesson.name} 수업을 마쳤습니다`} onClose={() => live.current?.leave()}>
+          <p>{after ? `다음은 ‘${after.name}’입니다. ${after.about}` : '이제 의뢰를 받아 떠날 수 있습니다. 처음에는 입문 보조에 맡기고 원하는 때에 조종을 넘겨받으세요.'}</p>
+          <div className="actions column">
+            {after ? <button className="primary" autoFocus onClick={() => onExit({ to: 'learn', next: after.id })}>다음 수업 시작</button>
+              : <button className="primary" autoFocus onClick={() => onExit({ to: 'board' })}>의뢰 게시판으로</button>}
+            <button onClick={() => live.current?.teach()}>이 수업 다시 하기</button>
+            <button onClick={() => live.current?.leave()}>수업 목록으로</button>
+          </div>
+        </Modal>
+      )}
+      {trial && phase.name === 'brief' && (
         <Modal title={plan.title} onClose={() => live.current?.leave()}>
           <p>경력과 관계없는 연습입니다. 보수와 기록이 남지 않습니다. 합성 시험 비행장이며 실제 지형과 기체 성능이 아닙니다.</p>
           <AssistPick value={assist} auto="이륙부터 장주 비행, 착륙까지 보조가 조종합니다." onChange={setAssist} />
@@ -758,7 +835,7 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
           <div className="actions column">
             <button className="primary" onClick={() => live.current?.run()}>{replaying ? '계속 재생' : '계속 비행'}</button>
             <button onClick={() => live.current?.ask('settings')}>설정</button>
-            <p>현재 목표: {mission?.target ?? hud.current?.querySelector('[data-read=next]')?.textContent}</p>
+            <p>현재 목표: {task?.text ?? mission?.target ?? hud.current?.querySelector('[data-read=next]')?.textContent}</p>
             {replaying ? <button onClick={() => live.current?.backToFlight()}>재생 끝내고 비행으로</button> : <>
               {mode !== 'auto' && <button onClick={() => live.current?.engageAuto()}>입문 보조에 조종 맡기기</button>}
               {trial && <button onClick={() => live.current?.replay()}>처음부터 기록 재생</button>}
@@ -773,7 +850,7 @@ export function SimFlight({ career, plan, onExit }: { career: Career; plan: SimP
         <Modal title="비행이 끝났습니다" onClose={() => {}}>
           <p>{phase.reason}</p>
           <div className="actions column">
-            <button className="primary" onClick={() => trial ? live.current?.begin(assist, wind) : live.current?.restart()}>출발지에서 다시 시작</button>
+            <button className="primary" onClick={() => lesson ? live.current?.teach() : trial ? live.current?.begin(assist, wind) : live.current?.restart()}>{lesson ? '수업 처음부터 다시' : '출발지에서 다시 시작'}</button>
             {trial && <button onClick={() => live.current?.replay()}>처음부터 기록 재생</button>}
             <button onClick={() => live.current?.leave()}>{quit}</button>
           </div>

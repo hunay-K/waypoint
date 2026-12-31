@@ -157,7 +157,10 @@ test('그래픽 장치를 잃은 직후 창이 닫혀도 그때까지의 비행�
   await page.reload()
   await button(page, '이어서 비행').click()
   await expect(dialog).toContainText('저장한 지점에서 이어집니다')
-  await expect(read(page, 'time')).toHaveText(time)
+  // 멈추는 즉시 저장하므로, 이미 계산된 몇 틱이 뒤에 도착하면 화면의 시각이 저장보다 1초 앞설 수 있다.
+  const sec = (text: string) => { const [m, s] = text.split(':').map(Number); return m * 60 + s }
+  await expect.poll(async () => sec((await read(page, 'time').textContent()) || '0:0')).toBeGreaterThanOrEqual(sec(time) - 1)
+  expect(sec((await read(page, 'time').textContent())!)).toBeLessThanOrEqual(sec(time))
   await ready(page)
   await lose(page)
   await ready(page)

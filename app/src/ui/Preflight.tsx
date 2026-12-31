@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { specOf } from '../aircraft/specs'
 import { withKeys } from '../input/keys'
 import type { Save } from '../domain/types'
@@ -40,9 +40,9 @@ export function Preflight({ save, busy, onDepart }: { save: Save; busy: boolean;
   const c = save.contract!, leg = c.legs[c.activeIndex], spec = specOf(c.aircraft), training = c.world === 'aurora', startKg = startFuelKg(save)
   const [choice, setChoice] = useState<RouteChoice>(() => defaultChoice(save))
   const set = (patch: Partial<RouteChoice>) => setChoice(old => ({ ...old, ...patch }))
-  // 출발 버튼에 초점을 주되 화면이 아래로 밀려 의뢰 내용이 가려지지 않게 한다.
+  // 출발 버튼에 초점을 주되 화면이 아래로 밀려 의뢰 내용이 가려지지 않게 한다. 그린 뒤에 주면 그사이 누른 Tab의 초점을 빼앗는다.
   const go = useRef<HTMLButtonElement>(null)
-  useEffect(() => go.current?.focus({ preventScroll: true }), [])
+  useLayoutEffect(() => go.current?.focus({ preventScroll: true }), [])
   const frame = (block: string | null, label: string, children: ReactNode) => (
     <form className="preflight" onSubmit={e => { e.preventDefault(); if (!block) onDepart(choice) }}>
       {children}

@@ -213,7 +213,7 @@ export async function createFlightScene(container: HTMLElement, where: Place, ai
       if (fuselage) fuselage.show = !inside
       if (models[SKY]) models[SKY].modelMatrix = M.Matrix4.multiplyByTranslation(local, new M.Cartesian3(localM[0], localM[1], 0), new M.Matrix4())
       // 훈련의 목표는 항로 지점이 아니라 이룬 수로 센다.
-      const { mission } = f.chart, next = mission ? mission.done : f.goalIndex
+      const { mission } = f.chart, next = mission ? mission.done : f.chart.route.length ? f.goalIndex : -1
       for (const { name, kind, i } of goals) { const goal = models[GROUND]?.getNode(name); if (goal) goal.show = i === next && kind === mission?.kind }
       animate(f, light, dtSec)
       aim(f, inside ? camera : { ...camera, place: 'outside' }, dtSec)

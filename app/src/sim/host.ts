@@ -5,7 +5,7 @@ import { freeWorld, type FreePlan } from '../world/freeWorld'
 import { routeWorld, type RoutePlan } from '../world/routeWorld'
 import type { Weather } from '../weather/weather'
 import type { SurfaceProvider } from '../world/SurfaceProvider'
-import { testFieldWorld } from '../world/testField'
+import { testFieldWorld, type Drill } from '../world/testField'
 import { neutral, settle, type Environment, type SimState, type Start } from './state'
 import { step } from './step'
 
@@ -19,6 +19,7 @@ export interface FlightConfig {
   route?: RoutePlan
   training?: TrainingPlan
   free?: FreePlan
+  drill?: Drill
 }
 /** 입력이 실제로 처음 적용된 틱 */
 export interface Applied { tick: number; controls: Controls }
@@ -42,7 +43,7 @@ export interface World {
 export interface Other { id: string; lonDeg: number; latDeg: number; altitudeM: number | null; headingRad: number; pitchRad: number }
 export function worldOf(config: FlightConfig, ground: SurfaceProvider | null = null): World {
   const spec = specOf(config.aircraft)
-  return config.route ? routeWorld(config, config.route, ground, spec) : config.free ? freeWorld(config, config.free, ground, spec) : config.training ? auroraWorld(config, config.training, spec) : testFieldWorld(config.start, config.wind, spec)
+  return config.route ? routeWorld(config, config.route, ground, spec) : config.free ? freeWorld(config, config.free, ground, spec) : config.training ? auroraWorld(config, config.training, spec) : testFieldWorld(config.start, config.wind, spec, config.drill)
 }
 
 const DT = 1 / 60

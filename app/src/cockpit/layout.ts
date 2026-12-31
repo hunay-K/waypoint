@@ -173,6 +173,12 @@ function build({ eyeM: EYE, panel, mode, mission, row, stick }: Plan) {
       const { tanX, tanY } = lens(aspect, view.zoom)
       return { x: 0.5 + dot(d, right) / depth / tanX / 2, y: 0.5 + dot(d, down) / depth / tanY / 2 }
     },
+    /** 화면이나 조작면을 두르는 네 모서리 */
+    outlineOf(id: ControlId | ScreenId): readonly V3[] {
+      if (id !== 'MAP' && id in SCREENS) return SCREENS[id as Main | 'MODE'].corners
+      const { centerM, halfM: [w, h] } = CONTROLS[id as ControlId]
+      return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([r, d]) => [0, 1, 2].map(i => centerM[i] + HOME.right[i] * w * r + HOME.down[i] * h * d) as unknown as V3)
+    },
     /** 화면 자리에서 시선이 가장 먼저 만나는 조작면. 유리와 장식은 목록에 없으므로 가리지 않는다. */
     controlAt: hit(controls),
     /** 휠이 돌릴 조작면. 방향과 고도 다이얼은 손잡이가 작아 이름표와 선택값 위에서도 돌아간다. */
